@@ -9,4 +9,4 @@ Disallow: /admin
 Disallow: /staff-login
 Disallow: /install
 Disallow: /api
-Sitemap: /sitemap.xml
+Sitemap: https://prozharka-nine.vercel.app/sitemap.xml
