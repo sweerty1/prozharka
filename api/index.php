@@ -2,6 +2,10 @@
 // Единая точка входа (фронт-контроллер). На Vercel все адреса переписываются сюда.
 declare(strict_types=1);
 
+// буфер вывода: cookie и редиректы работают, даже если страница уже начала выводиться
+// (на Vercel output_buffering выключен)
+ob_start();
+
 require __DIR__ . '/_app/bootstrap.php';
 require __DIR__ . '/_app/logic.php';
 require __DIR__ . '/_app/layout.php';
