@@ -18,12 +18,23 @@ function env(string $key, string $default = ''): string
 }
 
 // ---------- База данных ----------
+// Параметры подключения — переменные окружения DB_*; на хостинге префикс переменных можно задать в DB_ENV_PREFIX
+// Префикс переменных подключения: группа *_HOST + *_PASSWORD, которую задаёт хостинг (иначе DB_)
+function db_env_prefix(): string
+{
+    foreach (getenv() as $k => $v) {
+        if (preg_match('/^([A-Z]+_)HOST$/', $k, $m) && $m[1] !== 'DB_' && getenv($m[1] . 'PASSWORD') !== false) return $m[1];
+    }
+    return 'DB_';
+}
+
 function db(): PDO
 {
     static $pdo = null;
     if ($pdo) return $pdo;
+    $p = env('DB_ENV_PREFIX', db_env_prefix());
     $dsn = sprintf('mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4',
-        env('DB_HOST', '127.0.0.1'), env('DB_PORT', '3306'), env('DB_NAME', 'prozharka'));
+        env($p . 'HOST', env('DB_HOST', '127.0.0.1')), env($p . 'PORT', env('DB_PORT', '3306')), env('DB_NAME', 'prozharka'));
     $opt = [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
@@ -35,7 +46,7 @@ function db(): PDO
         if (is_file($ca)) $opt[PDO::MYSQL_ATTR_SSL_CA] = $ca;
         $opt[PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT] = true;
     }
-    $pdo = new PDO($dsn, env('DB_USER', 'root'), env('DB_PASS', ''), $opt);
+    $pdo = new PDO($dsn, env($p . 'USER', env('DB_USER', 'root')), env($p . 'PASSWORD', env('DB_PASS', '')), $opt);
     $pdo->exec("SET time_zone = '+03:00'");
     return $pdo;
 }
