@@ -149,7 +149,9 @@ function create_order(array $cart, array $form, ?array $client): int
     if ($receive === 'delivery' && mb_strlen($address) < 8) throw new RuntimeException('Укажите адрес доставки');
     if (!row('SELECT id FROM locations WHERE id = ?', [$loc])) throw new RuntimeException('Выберите точку');
 
-    $calc = price_cart($cart, $receive, (int)($form['bonus'] ?? 0), $client);
+    // переключатель «Списать бонусы» — списывается максимум доступного (не больше BONUS_MAX_PERCENT % заказа)
+    $bonusWanted = !empty($form['use_bonus']) ? PHP_INT_MAX : (int)($form['bonus'] ?? 0);
+    $calc = price_cart($cart, $receive, $bonusWanted, $client);
     if ($calc['errors']) throw new RuntimeException(implode('; ', array_unique($calc['errors'])));
     if (!$calc['lines']) throw new RuntimeException('Корзина пуста');
 

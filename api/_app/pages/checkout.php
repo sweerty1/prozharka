@@ -38,10 +38,14 @@ page_head('Оформление заказа', '', ['active' => 'cart']);
     <label for="phone">Телефон для связи</label>
     <input name="phone" id="phone" type="tel" required value="<?= e($_POST['phone'] ?? ($c['phone'] ?? '')) ?>" placeholder="+7 999 123-45-67">
     <?php if ($c): ?>
-      <label for="bonus">Списать бонусы (у вас <?= (int)$c['bonus_balance'] ?>, не больше <?= BONUS_MAX_PERCENT ?>% заказа)</label>
-      <input name="bonus" id="bonus" type="number" min="0" value="<?= (int)($_POST['bonus'] ?? 0) ?>">
+      <label class="switch" for="useBonus">
+        <input type="checkbox" name="use_bonus" id="useBonus" value="1" <?= !empty($_POST['use_bonus']) ? 'checked' : '' ?> <?= (int)$c['bonus_balance'] > 0 ? '' : 'disabled' ?>>
+        <span class="switch-track" aria-hidden="true"></span>
+        <span>Списать бонусы <span class="muted small" id="bonusHint">(у вас <?= (int)$c['bonus_balance'] ?>)</span></span>
+      </label>
+      <p class="small muted" style="margin:6px 0 0">Бонусами можно оплатить до <?= BONUS_MAX_PERCENT ?>% заказа. <a href="/loyalty">Как работают бонусы</a></p>
     <?php else: ?>
-      <p class="small muted" style="margin-top:16px"><a href="/account?next=/checkout">Войдите</a>, чтобы копить бонусы (<?= BONUS_ACCRUE_PERCENT ?>% от заказа) и следить за заказами в кабинете.</p>
+      <p class="small muted" style="margin-top:16px"><a href="/account?next=/checkout">Войдите</a>, чтобы копить бонусы (<?= BONUS_ACCRUE_PERCENT ?>% от заказа) и следить за заказами в кабинете. <a href="/loyalty">Подробнее о бонусах</a></p>
     <?php endif; ?>
   </div>
   <aside class="panel">
@@ -66,16 +70,17 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('addrBox').style.display = receive === 'delivery' ? '' : 'none';
     document.getElementById('addr').required = receive === 'delivery';
     if (!cart.length) { document.getElementById('coLines').innerHTML = '<p>Корзина пуста — <a href="/menu">перейти в меню</a></p>'; document.getElementById('coSubmit').disabled = true; return; }
-    const r = await PZ.api('price', { cart, receive, bonus: +(f.bonus?.value || 0) });
+    const r = await PZ.api('price', { cart, receive, use_bonus: !!f.use_bonus?.checked });
     document.getElementById('coLines').innerHTML = r.lines.map(l => `<div class="sum-row"><span>${esc(l.name)} × ${l.qty}</span><span>${fmt(l.price * l.qty)}</span></div>`).join('');
     document.getElementById('coSum').textContent = fmt(r.sum);
     document.getElementById('coDel').textContent = r.delivery ? fmt(r.delivery) : 'бесплатно';
     document.getElementById('coBonus').textContent = r.bonus ? '−' + fmt(r.bonus) : '0 ₽';
     document.getElementById('coTotal').textContent = fmt(r.total);
     document.getElementById('coAccrue').textContent = r.accrue && <?= $c ? 'true' : 'false' ?> ? `После выдачи начислим ${r.accrue} бонусов` : '';
-    if (f.bonus) f.bonus.max = r.bonus_max;
+    const hint = document.getElementById('bonusHint');
+    if (hint) hint.textContent = `(у вас <?= $c ? (int)$c['bonus_balance'] : 0 ?>, к списанию ${r.bonus_max})`;
   };
-  f.addEventListener('change', recalc); f.bonus?.addEventListener('input', recalc);
+  f.addEventListener('change', recalc);
   recalc();
 });
 </script>

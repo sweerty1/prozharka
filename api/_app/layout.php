@@ -9,7 +9,7 @@ function page_head(string $title, string $description = '', array $opt = []): vo
     $full = $title === APP_NAME ? APP_NAME . ' — бургерная с конструктором бургеров' : $title . ' — ' . APP_NAME;
     $desc = $description ?: 'Бургерная «Прожарка»: премиальные бургеры из мраморной говядины, 3D-конструктор собственного бургера, заказ онлайн, самовывоз и доставка по Москве.';
     $c = client();
-    $nav = ['menu' => 'Меню', 'builder' => 'Конструктор', 'about' => 'О нас'];
+    $nav = ['menu' => 'Меню', 'builder' => 'Конструктор', 'loyalty' => 'Бонусы', 'about' => 'О нас'];
     $flash = take_flash();
     $host = ($_SERVER['HTTP_HOST'] ?? 'localhost');
     $canonical = 'https://' . $host . strtok($_SERVER['REQUEST_URI'] ?? '/', '?');
@@ -31,7 +31,7 @@ function page_head(string $title, string $description = '', array $opt = []): vo
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/site.css?v=1">
+<link rel="stylesheet" href="/css/site.css?v=4">
 <?php if (!empty($opt['schema'])): ?><script type="application/ld+json"><?= json_encode($opt['schema'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?></script><?php endif; ?>
 </head>
 <body class="<?= e($bodyClass) ?>">
@@ -75,7 +75,7 @@ function page_foot(array $scripts = []): void
     </div>
     <div>
       <h4>Гостям</h4>
-      <p><a href="/menu">Меню</a><br><a href="/builder">Конструктор бургера</a><br><a href="/cart">Корзина</a><br><a href="/account">Личный кабинет</a></p>
+      <p><a href="/menu">Меню</a><br><a href="/builder">Конструктор бургера</a><br><a href="/loyalty">Система лояльности</a><br><a href="/cart">Корзина</a><br><a href="/account">Личный кабинет</a></p>
     </div>
     <div>
       <h4>Связь</h4>

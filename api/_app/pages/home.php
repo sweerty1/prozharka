@@ -60,9 +60,9 @@ page_head(APP_NAME, '', ['active' => '', 'schema' => $schema]);
       <article class="card reveal" data-tilt data-delay="<?= $i * .08 ?>">
         <a class="card-img" href="/dish?id=<?= (int)$d['id'] ?>"><img src="/<?= e($d['image_url']) ?>" alt="<?= e($d['name']) ?>" loading="lazy" width="400" height="300"></a>
         <div class="card-body">
-          <h3><a href="/dish?id=<?= (int)$d['id'] ?>" style="color:inherit"><?= e($d['name']) ?></a></h3>
+          <div class="card-head"><h3><a href="/dish?id=<?= (int)$d['id'] ?>" style="color:inherit"><?= e($d['name']) ?></a></h3><span class="price"><?= money($d['price']) ?></span></div>
           <p><?= e($d['description']) ?></p>
-          <div class="card-foot"><span class="price"><?= money($d['price']) ?></span><button class="btn btn-sm" data-add-dish="<?= (int)$d['id'] ?>">В корзину</button></div>
+          <div class="card-foot"><span class="weight"><?= (int)$d['weight_g'] ?> г</span><button class="btn btn-sm" data-add-dish="<?= (int)$d['id'] ?>">В корзину</button></div>
         </div>
       </article>
     <?php endforeach; ?>

@@ -19,6 +19,7 @@ $routes = [
     'checkout' => 'checkout', 'pay' => 'pay', 'order' => 'order', 'account' => 'account',
     'about' => 'about', 'kitchen' => 'kitchen', 'admin' => 'admin', 'staff-login' => 'staff_login',
     'logout' => 'logout', 'api' => 'api', 'install' => 'install', 'sitemap.xml' => 'sitemap', 'credits' => 'credits',
+    'loyalty' => 'loyalty',
 ];
 
 $page = $routes[$path] ?? null;

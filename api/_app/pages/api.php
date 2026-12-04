@@ -21,7 +21,7 @@ try {
 
     switch ($action) {
         case 'price':
-            $r = price_cart(is_array($in['cart'] ?? null) ? $in['cart'] : [], (string)($in['receive'] ?? 'pickup'), (int)($in['bonus'] ?? 0), client());
+            $r = price_cart(is_array($in['cart'] ?? null) ? $in['cart'] : [], (string)($in['receive'] ?? 'pickup'), !empty($in['use_bonus']) ? PHP_INT_MAX : (int)($in['bonus'] ?? 0), client());
             json_out(['ok' => true] + $r);
         case 'check_burger':
             json_out(builder_check(is_array($in['items'] ?? null) ? $in['items'] : []));
