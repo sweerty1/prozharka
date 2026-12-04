@@ -303,6 +303,98 @@ function latest_reviews(int $limit = 6): array
                  WHERE r.comment <> \'\' ORDER BY r.id DESC LIMIT ' . (int)$limit);
 }
 
+// ---------- Отзывы о блюдах ----------
+// звёзды рейтинга: заполненные по округлённой оценке, остальные — пустые
+function stars_html(float $rating): string
+{
+    $n = max(0, min(5, (int)round($rating)));
+    return str_repeat('★', $n) . '<span class="star-off">' . str_repeat('★', 5 - $n) . '</span>';
+}
+
+function plural(int $n, string $one, string $few, string $many): string
+{
+    $m10 = $n % 10; $m100 = $n % 100;
+    if ($m10 === 1 && $m100 !== 11) return $one;
+    if ($m10 >= 2 && $m10 <= 4 && ($m100 < 12 || $m100 > 14)) return $few;
+    return $many;
+}
+
+// Таблица создаётся сама при первом обращении (облачная БД без повторной установки);
+// при создании заполняется примерами отзывов
+function ensure_dish_reviews(): void
+{
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    if (val("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'dish_reviews'")) return;
+    preg_match('/CREATE TABLE IF NOT EXISTS dish_reviews \(.*?\) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4/s', file_get_contents(__DIR__ . '/sql/schema.sql'), $m);
+    db()->exec($m[0]);
+    seed_dish_reviews();
+}
+
+function seed_dish_reviews(): void
+{
+    $demo = [
+        'Классика Прожарки' => [['Анна', 5, 'Сочная котлета, бриошь мягкая — классика, к которой хочется возвращаться.'], ['Игорь', 5, 'Лучший базовый бургер в районе, соус отличный.']],
+        'Золотой трюфель' => [['Марина', 5, 'Трюфельный майонез и дор блю — очень богатый вкус, две котлеты наедают надолго.'], ['Денис', 4, 'Вкусно, но для меня солоновато из-за сыра.']],
+        'Бекон BBQ' => [['Олег', 5, 'Хрустящий бекон и луковые кольца прямо в бургере — огонь!']],
+        'Грибной' => [['Светлана', 5, 'Шампиньоны с сулугуни — неожиданно, но очень гармонично.']],
+        'Пламя' => [['Артём', 5, 'Острый по-настоящему, как и обещали. Беру с молочным коктейлем.']],
+        'Чикен Голд' => [['Ксения', 4, 'Нежное куриное бедро, панировка хрустит. Хотелось бы побольше соуса.']],
+        'Картофель фри' => [['Павел', 5, 'Хрустящая и не пересоленная, порция большая.']],
+        'Ванильный милкшейк' => [['Юлия', 5, 'Густой, настоящий, с ванилью — дети в восторге.']],
+        'Чизкейк' => [['Екатерина', 5, 'Нежный, не приторный, отличное завершение ужина.']],
+    ];
+    foreach ($demo as $dish => $list) {
+        $id = (int)val('SELECT id FROM dishes WHERE name = ?', [$dish]);
+        if (!$id) continue;
+        foreach ($list as $k => [$name, $rating, $text])
+            q('INSERT INTO dish_reviews(dish_id, author_name, rating, comment, created_at) VALUES(?, ?, ?, ?, NOW() - INTERVAL ? DAY)', [$id, $name, $rating, $text, 3 + $k * 5 + strlen($dish) % 9]);
+    }
+}
+
+function dish_reviews(int $dishId): array
+{
+    ensure_dish_reviews();
+    return rows('SELECT r.*, (r.client_id IS NOT NULL AND EXISTS(SELECT 1 FROM order_items oi JOIN orders o ON o.id = oi.order_id
+                 WHERE oi.dish_id = r.dish_id AND o.client_id = r.client_id AND o.status_id = ?)) AS verified
+                 FROM dish_reviews r WHERE r.dish_id = ? ORDER BY r.created_at DESC, r.id DESC', [ST_DONE, $dishId]);
+}
+
+// средняя оценка и число отзывов по каждому блюду: [dish_id => ['avg' => 4.5, 'cnt' => 2]]
+function dish_ratings(): array
+{
+    ensure_dish_reviews();
+    $out = [];
+    foreach (rows('SELECT dish_id, AVG(rating) a, COUNT(*) n FROM dish_reviews GROUP BY dish_id') as $r)
+        $out[(int)$r['dish_id']] = ['avg' => round((float)$r['a'], 1), 'cnt' => (int)$r['n']];
+    return $out;
+}
+
+// отзыв о блюде: только вошедший гость, один отзыв на блюдо (повторная отправка обновляет его)
+function save_dish_review(array $client, int $dishId, int $rating, string $comment): void
+{
+    ensure_dish_reviews();
+    if (!dish($dishId)) throw new RuntimeException('Блюдо не найдено');
+    if ($rating < 1 || $rating > 5) throw new RuntimeException('Поставьте оценку от 1 до 5');
+    $comment = mb_substr(trim($comment), 0, 1000);
+    if (mb_strlen($comment) < 5) throw new RuntimeException('Напишите хотя бы пару слов о блюде');
+    q('INSERT INTO dish_reviews(dish_id, client_id, author_name, rating, comment) VALUES(?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE rating = VALUES(rating), comment = VALUES(comment), author_name = VALUES(author_name), created_at = CURRENT_TIMESTAMP',
+        [$dishId, $client['id'], mb_substr(explode(' ', trim($client['name']))[0], 0, 100), $rating, $comment]);
+}
+
+// отзывы для слайдера на главной: о блюдах и о заказах, свежие сначала
+function slider_reviews(int $limit = 10): array
+{
+    ensure_dish_reviews();
+    return rows('(SELECT r.rating, r.comment, r.created_at, r.author_name AS name, d.name AS dish, d.id AS dish_id
+                  FROM dish_reviews r JOIN dishes d ON d.id = r.dish_id)
+                 UNION ALL
+                 (SELECT r.rating, r.comment, r.created_at, c.name, NULL, NULL FROM reviews r JOIN clients c ON c.id = r.client_id WHERE r.comment <> \'\')
+                 ORDER BY created_at DESC LIMIT ' . (int)$limit);
+}
+
 // ---------- Повтор заказа (ФТ-16) ----------
 function order_to_cart(int $orderId): array
 {

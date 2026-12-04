@@ -1,4 +1,4 @@
--- Бургерная «Прожарка». Схема базы данных (19 таблиц).
+-- Бургерная «Прожарка». Схема базы данных (20 таблиц).
 -- Соответствует логической схеме и ERD из файла «Диаграммы_Прожарка».
 SET NAMES utf8mb4;
 
@@ -164,6 +164,20 @@ CREATE TABLE IF NOT EXISTS reviews (
   CONSTRAINT fk_rev_client FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE CASCADE,
   CONSTRAINT fk_rev_order FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
   CONSTRAINT chk_rev_rating CHECK (rating BETWEEN 1 AND 5)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS dish_reviews (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  dish_id INT NOT NULL,
+  client_id INT NULL,
+  author_name VARCHAR(100) NOT NULL,
+  rating SMALLINT NOT NULL,
+  comment TEXT NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_dish_client (dish_id, client_id),
+  CONSTRAINT fk_drev_dish FOREIGN KEY (dish_id) REFERENCES dishes(id) ON DELETE CASCADE,
+  CONSTRAINT fk_drev_client FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE SET NULL,
+  CONSTRAINT chk_drev_rating CHECK (rating BETWEEN 1 AND 5)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS suppliers (

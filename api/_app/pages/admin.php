@@ -44,6 +44,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             case 'order_cancel':
                 change_status((int)$_POST['id'], ST_CANCEL, (int)$s['id'], 'Отменён администратором');
                 break;
+            case 'dish_review_delete':
+                q('DELETE FROM dish_reviews WHERE id = ?', [(int)$_POST['id']]);
+                break;
             case 'review_delete':
                 q('DELETE FROM reviews WHERE id = ?', [(int)$_POST['id']]);
                 break;
@@ -157,6 +160,13 @@ page_head('Админ-панель', '', ['body' => 'staff']);
     <?php foreach ($list as $r): ?><tr><td><?= date('d.m.Y', strtotime($r['created_at'])) ?></td><td><?= e($r['name']) ?><br><span class="muted small">заказ №<?= (int)$r['order_id'] ?></span></td><td class="stars"><?= str_repeat('★', (int)$r['rating']) ?></td><td><?= e($r['comment']) ?></td>
       <td><form method="post" onsubmit="return confirm('Удалить отзыв?')"><?= csrf_field() ?><input type="hidden" name="a" value="review_delete"><input type="hidden" name="id" value="<?= (int)$r['id'] ?>"><button class="btn btn-ghost btn-sm">Удалить</button></form></td></tr><?php endforeach; ?>
     <?php if (!$list): ?><tr><td colspan="5" class="muted">Отзывов пока нет</td></tr><?php endif; ?>
+  </table></div>
+  <?php ensure_dish_reviews(); $dl = rows('SELECT r.*, d.name AS dish FROM dish_reviews r JOIN dishes d ON d.id = r.dish_id ORDER BY r.created_at DESC, r.id DESC'); ?>
+  <h3 style="margin-top:30px">Отзывы о блюдах</h3>
+  <div class="panel"><table class="table"><tr><th>Дата</th><th>Гость</th><th>Блюдо</th><th>Оценка</th><th>Отзыв</th><th></th></tr>
+    <?php foreach ($dl as $r): ?><tr><td><?= date('d.m.Y', strtotime($r['created_at'])) ?></td><td><?= e($r['author_name']) ?></td><td><a href="/dish?id=<?= (int)$r['dish_id'] ?>#reviews"><?= e($r['dish']) ?></a></td><td class="stars"><?= str_repeat('★', (int)$r['rating']) ?></td><td><?= e($r['comment']) ?></td>
+      <td><form method="post" onsubmit="return confirm('Удалить отзыв?')"><?= csrf_field() ?><input type="hidden" name="a" value="dish_review_delete"><input type="hidden" name="id" value="<?= (int)$r['id'] ?>"><button class="btn btn-ghost btn-sm">Удалить</button></form></td></tr><?php endforeach; ?>
+    <?php if (!$dl): ?><tr><td colspan="6" class="muted">Отзывов о блюдах пока нет</td></tr><?php endif; ?>
   </table></div>
 <?php elseif ($tab === 'staff'):
     $list = rows('SELECT * FROM employees ORDER BY id'); ?>

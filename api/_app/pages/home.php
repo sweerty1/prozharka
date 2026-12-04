@@ -1,7 +1,8 @@
 <?php
 // Главная страница (ФТ-1, ФТ-13): 3D-бургер, анатомия, хиты, конструктор, отзывы, рестораны.
 $hits = array_slice(dishes((int)val("SELECT id FROM categories WHERE name = 'Бургеры'")), 0, 6);
-$reviews = latest_reviews(3);
+$reviews = slider_reviews(10);
+$ratings = dish_ratings();
 $locations = rows('SELECT * FROM locations ORDER BY id');
 $schema = ['@context' => 'https://schema.org', '@type' => 'Restaurant', 'name' => 'Бургерная «Прожарка»', 'servesCuisine' => 'Бургеры',
     'priceRange' => '₽₽', 'telephone' => '+7 495 123-45-67', 'image' => '/img/photo/hero.webp',
@@ -61,6 +62,7 @@ page_head(APP_NAME, '', ['active' => '', 'schema' => $schema]);
         <a class="card-img" href="/dish?id=<?= (int)$d['id'] ?>"><img src="/<?= e($d['image_url']) ?>" alt="<?= e($d['name']) ?>" loading="lazy" width="400" height="300"></a>
         <div class="card-body">
           <div class="card-head"><h3><a href="/dish?id=<?= (int)$d['id'] ?>" style="color:inherit"><?= e($d['name']) ?></a></h3><span class="price"><?= money($d['price']) ?></span></div>
+          <?php if ($rt = $ratings[(int)$d['id']] ?? null): ?><a class="card-rating" href="/dish?id=<?= (int)$d['id'] ?>#reviews"><span class="stars"><?= stars_html($rt['avg']) ?></span> <?= number_format($rt['avg'], 1, ',', '') ?> (<?= $rt['cnt'] ?>)</a><?php endif; ?>
           <p><?= e($d['description']) ?></p>
           <div class="card-foot"><span class="weight"><?= (int)$d['weight_g'] ?> г</span><button class="btn btn-sm" data-add-dish="<?= (int)$d['id'] ?>">В корзину</button></div>
         </div>
@@ -89,12 +91,52 @@ page_head(APP_NAME, '', ['active' => '', 'schema' => $schema]);
 <?php if ($reviews): ?>
 <section class="section wrap">
   <p class="eyebrow reveal">Отзывы</p><h2 class="reveal">Говорят <span class="gold">гости</span></h2>
-  <div class="reviews" style="margin-top:30px">
-    <?php foreach ($reviews as $r): ?>
-      <div class="review reveal"><div class="stars"><?= str_repeat('★', (int)$r['rating']) ?></div><p><?= e($r['comment']) ?></p><p class="muted small"><?= e($r['name']) ?></p></div>
-    <?php endforeach; ?>
+  <div class="rv-slider reveal" data-slider aria-roledescription="карусель" aria-label="Отзывы гостей">
+    <div class="rv-viewport">
+      <div class="rv-track" data-track>
+        <?php foreach ($reviews as $k => $r): ?>
+          <figure class="rv-slide" role="group" aria-roledescription="слайд" aria-label="<?= $k + 1 ?> из <?= count($reviews) ?>">
+            <div class="stars" aria-label="Оценка <?= (int)$r['rating'] ?> из 5"><?= stars_html((int)$r['rating']) ?></div>
+            <blockquote>«<?= e($r['comment']) ?>»</blockquote>
+            <figcaption><b><?= e(explode(' ', trim($r['name']))[0]) ?></b><?php if ($r['dish']): ?> · о блюде <a href="/dish?id=<?= (int)$r['dish_id'] ?>#reviews"><?= e($r['dish']) ?></a><?php else: ?> · о заказе<?php endif; ?></figcaption>
+          </figure>
+        <?php endforeach; ?>
+      </div>
+    </div>
+    <?php if (count($reviews) > 1): ?>
+      <div class="rv-nav">
+        <button type="button" class="rv-arrow" data-prev aria-label="Предыдущий отзыв">←</button>
+        <div class="rv-dots"><?php foreach ($reviews as $k => $r): ?><button type="button" data-dot="<?= $k ?>" aria-label="Отзыв <?= $k + 1 ?>"></button><?php endforeach; ?></div>
+        <button type="button" class="rv-arrow" data-next aria-label="Следующий отзыв">→</button>
+      </div>
+    <?php endif; ?>
   </div>
 </section>
+<script>
+// слайдер отзывов: автосмена каждые 5 с, стрелки, точки, свайп; пауза при наведении и фокусе
+document.addEventListener('DOMContentLoaded', () => {
+  const s = document.querySelector('[data-slider]'); if (!s) return;
+  const track = s.querySelector('[data-track]'), n = track.children.length, dots = s.querySelectorAll('[data-dot]');
+  let i = 0, timer = null, x0 = null;
+  const go = (k) => {
+    i = (k + n) % n;
+    track.style.transform = `translateX(${-i * 100}%)`;
+    [...track.children].forEach((el, j) => { el.inert = j !== i; });
+    dots.forEach((d, j) => d.classList.toggle('is-active', j === i));
+  };
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const play = () => { stop(); if (n > 1 && !reduce) timer = setInterval(() => go(i + 1), 5000); };
+  const stop = () => clearInterval(timer);
+  s.querySelector('[data-prev]')?.addEventListener('click', () => { go(i - 1); play(); });
+  s.querySelector('[data-next]')?.addEventListener('click', () => { go(i + 1); play(); });
+  dots.forEach((d) => d.addEventListener('click', () => { go(+d.dataset.dot); play(); }));
+  s.addEventListener('mouseenter', stop); s.addEventListener('mouseleave', play);
+  s.addEventListener('focusin', stop); s.addEventListener('focusout', play);
+  s.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; stop(); }, { passive: true });
+  s.addEventListener('touchend', (e) => { if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 40) go(i + (dx < 0 ? 1 : -1)); x0 = null; play(); });
+  go(0); play();
+});
+</script>
 <?php endif; ?>
 
 <section class="section wrap">

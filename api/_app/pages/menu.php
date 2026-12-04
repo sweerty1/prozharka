@@ -4,6 +4,7 @@ $cats = categories();
 $cat = (int)($_GET['cat'] ?? 0);
 $search = mb_substr(trim((string)($_GET['q'] ?? '')), 0, 60);
 $list = dishes($cat ?: null, $search);
+$ratings = dish_ratings();
 page_head('Меню', 'Меню бургерной «Прожарка»: бургеры из мраморной говядины, закуски, салаты, напитки и десерты. Заказ онлайн.', ['active' => 'menu']);
 ?>
 <section class="wrap page-head">
@@ -28,6 +29,7 @@ page_head('Меню', 'Меню бургерной «Прожарка»: бур�
         <a class="card-img" href="/dish?id=<?= (int)$d['id'] ?>"><img src="/<?= e($d['image_url']) ?>" alt="<?= e($d['name']) ?>" loading="lazy" width="400" height="300"></a>
         <div class="card-body">
           <div class="card-head"><h3><a href="/dish?id=<?= (int)$d['id'] ?>" style="color:inherit"><?= e($d['name']) ?></a></h3><span class="price"><?= money($d['price']) ?></span></div>
+          <?php if ($rt = $ratings[(int)$d['id']] ?? null): ?><a class="card-rating" href="/dish?id=<?= (int)$d['id'] ?>#reviews"><span class="stars"><?= stars_html($rt['avg']) ?></span> <?= number_format($rt['avg'], 1, ',', '') ?> (<?= $rt['cnt'] ?>)</a><?php else: ?><a class="card-rating muted" href="/dish?id=<?= (int)$d['id'] ?>#reviews">Нет отзывов — оставьте первый</a><?php endif; ?>
           <p><?= e($d['description']) ?></p>
           <div class="card-foot"><span class="weight"><?= (int)$d['weight_g'] ?> г · <?= e($d['category']) ?></span><button class="btn btn-sm" data-add-dish="<?= (int)$d['id'] ?>">В корзину</button></div>
         </div>

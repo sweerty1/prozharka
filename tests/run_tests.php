@@ -38,7 +38,7 @@ $bun = ing('Бриошь'); $patty = ing('Мраморная говядина');
 $burger = [$bun => 1, $patty => 1, $cheddar => 1];
 $kitchen = (int)val("SELECT id FROM employees WHERE role = 'kitchen'");
 
-test('БД содержит 19 таблиц', fn() => check((int)val('SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()') === 19));
+test('БД содержит 20 таблиц', fn() => check((int)val('SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()') === 20));
 test('Меню: поиск блюда по названию (ФТ-1, ФТ-2)', function () {
     $all = dishes();
     check(count($all) >= 20, 'мало блюд');
@@ -154,6 +154,16 @@ test('Рецепт: сохранение со ссылкой для друга (
 test('Защита: токен доступа к заказу уникален (HMAC)', function () {
     check(function_exists('csrf_token') && function_exists('order_token'));
     check(order_token(1) !== order_token(2) && strlen(order_token(1)) === 20);
+});
+
+test('Отзыв о блюде: проверка, один отзыв на гостя, средняя оценка', function () use ($client) {
+    throws(fn() => save_dish_review($client(), 1, 6, 'Отлично'), 'оценку');
+    throws(fn() => save_dish_review($client(), 1, 5, 'ок'), 'пару слов');
+    save_dish_review($client(), 1, 5, 'Очень вкусно');
+    save_dish_review($client(), 1, 3, 'Передумал, средне');
+    $list = dish_reviews(1);
+    check(count($list) === 1 && (int)$list[0]['rating'] === 3, 'повторный отзыв должен обновлять первый');
+    check(dish_ratings()[1]['avg'] === 3.0);
 });
 
 printf("\nИтого тестов: %d, пройдено %d, ошибок %d\n", $n, $passed, $failed);
